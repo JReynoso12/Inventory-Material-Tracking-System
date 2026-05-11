@@ -3,6 +3,35 @@ import { createClient } from "@/lib/supabase/server";
 import { canReviewRequests } from "@/lib/roles";
 import type { UserRole } from "@/types/database";
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
+import {
+  DashboardMovementAreaChart,
+  type MovementChartPoint,
+} from "@/components/dashboard/DashboardMovementAreaChart";
+
+function buildLast30DaysMovement(
+  rows: { transaction_type: string; quantity: number | string; created_at: string }[] | null
+): MovementChartPoint[] {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const points: MovementChartPoint[] = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(d.getDate() - i);
+    const date = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    points.push({ date, label, stockIn: 0, stockOut: 0 });
+  }
+  const byDate = new Map(points.map((p) => [p.date, p]));
+  for (const t of rows ?? []) {
+    const day = t.created_at.slice(0, 10);
+    const row = byDate.get(day);
+    if (!row) continue;
+    const q = Number(t.quantity);
+    if (t.transaction_type === "stock_in") row.stockIn += q;
+    else if (t.transaction_type === "stock_out") row.stockOut += q;
+  }
+  return points;
+}
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -18,7 +47,12 @@ export default async function DashboardPage() {
 
   const role = (profile?.role ?? "engineer") as UserRole;
 
-  const [{ data: materials }, { data: recentTxRaw }, { data: pendingReqs }] = await Promise.all([
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  thirtyDaysAgo.setHours(0, 0, 0, 0);
+
+  const [{ data: materials }, { data: recentTxRaw }, { data: pendingReqs }, { data: txForChart }] =
+    await Promise.all([
     supabase.from("materials").select("id, quantity_on_hand, reorder_level, name, sku").order("name"),
     supabase
       .from("inventory_transactions")
@@ -33,7 +67,14 @@ export default async function DashboardPage() {
           .order("created_at", { ascending: false })
           .limit(5)
       : Promise.resolve({ data: null as null }),
+    supabase
+      .from("inventory_transactions")
+      .select("transaction_type, quantity, created_at")
+      .gte("created_at", thirtyDaysAgo.toISOString())
+      .order("created_at", { ascending: true }),
   ]);
+
+  const movementChartData = buildLast30DaysMovement(txForChart ?? []);
 
   const matIds = [...new Set((recentTxRaw ?? []).map((t) => t.material_id))];
   const projIds = [...new Set((recentTxRaw ?? []).map((t) => t.project_id).filter(Boolean))] as string[];
@@ -119,6 +160,8 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <DashboardMovementAreaChart data={movementChartData} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>

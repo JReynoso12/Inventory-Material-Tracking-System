@@ -52,7 +52,7 @@ export function LoginForm() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[radial-gradient(ellipse_at_top,_#0e7490_0%,_transparent_55%),radial-gradient(ellipse_at_bottom,_#27272a_0%,_#09090b_60%)] px-4 py-16">
+    <div className="flex min-h-dvh w-full min-w-0 flex-col items-center justify-center bg-[radial-gradient(ellipse_at_top,_#0e7490_0%,_transparent_55%),radial-gradient(ellipse_at_bottom,_#27272a_0%,_#09090b_60%)] px-4 py-10 sm:py-16">
       <div className="mb-10 max-w-lg text-center">
         <h1 className="text-3xl font-semibold tracking-tight text-white md:text-4xl">
           Stop losing materials to spreadsheet chaos
