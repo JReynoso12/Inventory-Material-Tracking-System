@@ -43,7 +43,13 @@ export async function updateSession(request: NextRequest) {
     path === "/favicon.ico" ||
     /\.(?:svg|png|jpg|jpeg|gif|webp)$/.test(path);
 
-  if (isAsset) {
+  /** PWA / install: must not redirect to HTML login or the manifest JSON parse fails in the browser. */
+  const isPublicPwa =
+    path === "/manifest.webmanifest" ||
+    path === "/sw.js" ||
+    path.startsWith("/api/pwa-icon");
+
+  if (isAsset || isPublicPwa) {
     return supabaseResponse;
   }
 
