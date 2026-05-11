@@ -1,0 +1,181 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import {
+  ArrowDownToLine,
+  ArrowLeftRight,
+  ArrowUpFromLine,
+  BarChart3,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  FileText,
+  LayoutDashboard,
+  Package,
+  Users,
+} from "lucide-react";
+import type { UserRole } from "@/types/database";
+import { roleLabels } from "@/lib/roles";
+import { cn } from "@/components/ui";
+import { LogoutButton } from "@/components/LogoutButton";
+
+const STORAGE_KEY = "forgestock-sidebar-collapsed";
+
+type NavItem = {
+  href: string;
+  label: string;
+  roles?: UserRole[];
+  Icon: typeof LayoutDashboard;
+};
+
+const nav: NavItem[] = [
+  { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
+  { href: "/materials", label: "Materials", Icon: Package },
+  { href: "/stock/in", label: "Stock In", roles: ["admin", "warehouse_staff"], Icon: ArrowDownToLine },
+  { href: "/stock/out", label: "Stock Out", roles: ["admin", "warehouse_staff"], Icon: ArrowUpFromLine },
+  { href: "/requests", label: "Requests", Icon: ClipboardList },
+  { href: "/transactions", label: "Transactions", Icon: ArrowLeftRight },
+  { href: "/reports", label: "Reports", Icon: BarChart3 },
+  { href: "/admin/users", label: "Team", roles: ["admin"], Icon: Users },
+  { href: "/admin/purchase-order", label: "Purchase order", roles: ["admin"], Icon: FileText },
+];
+
+export function AppSidebar({
+  role,
+  displayName,
+}: {
+  role: UserRole;
+  displayName: string;
+}) {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (typeof window !== "undefined" && window.localStorage.getItem(STORAGE_KEY) === "1") {
+        setCollapsed(true);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  function toggle() {
+    setCollapsed((c) => {
+      const next = !c;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }
+
+  const items = nav.filter((item) => {
+    if (!item.roles) return true;
+    return item.roles.includes(role);
+  });
+
+  const initial = displayName.trim().charAt(0).toUpperCase() || "?";
+
+  return (
+    <aside
+      className={cn(
+        "flex shrink-0 flex-col border-r border-[var(--card-border)] bg-zinc-950/90 transition-[width] duration-200 ease-out",
+        collapsed ? "w-[4.5rem]" : "w-64"
+      )}
+    >
+      <div
+        className={cn(
+          "flex border-b border-[var(--card-border)]",
+          collapsed
+            ? "flex-col items-center gap-2 py-3"
+            : "flex-row items-center justify-between gap-2 p-4"
+        )}
+      >
+        {!collapsed ? (
+          <Link href="/dashboard" className="min-w-0 flex-1">
+            <p className="text-lg font-semibold tracking-tight text-white">ForgeStock</p>
+            <p className="text-xs text-[var(--muted-foreground)]">Inventory & materials</p>
+          </Link>
+        ) : (
+          <Link
+            href="/dashboard"
+            className="order-2 flex size-9 items-center justify-center rounded-lg bg-cyan-500/15 text-sm font-bold text-cyan-200 ring-1 ring-cyan-500/25"
+            title="ForgeStock — Dashboard"
+          >
+            F
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={toggle}
+          className={cn(
+            "shrink-0 rounded-lg p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]",
+            collapsed && "order-1"
+          )}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? <ChevronRight className="size-5" aria-hidden /> : <ChevronLeft className="size-5" aria-hidden />}
+        </button>
+      </div>
+
+      <nav className="flex flex-1 flex-col gap-0.5 p-2">
+        {items.map((item) => {
+          const active =
+            pathname === item.href ||
+            (item.href !== "/dashboard" && pathname.startsWith(item.href));
+          const Icon = item.Icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              title={collapsed ? item.label : undefined}
+              className={cn(
+                "flex items-center gap-3 rounded-xl text-sm font-medium transition",
+                collapsed ? "justify-center px-2 py-2.5" : "px-3 py-2",
+                active
+                  ? "bg-cyan-500/15 text-cyan-200 ring-1 ring-cyan-500/30"
+                  : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100"
+              )}
+            >
+              <Icon className="size-5 shrink-0 opacity-90" aria-hidden />
+              {!collapsed && <span>{item.label}</span>}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div
+        className={cn(
+          "border-t border-[var(--card-border)]",
+          collapsed ? "flex flex-col items-center gap-2 p-2" : "p-4"
+        )}
+      >
+        {!collapsed ? (
+          <>
+            <p className="truncate text-sm font-medium text-zinc-200">{displayName}</p>
+            <p className="text-xs text-[var(--muted-foreground)]">{roleLabels[role]}</p>
+            <div className="mt-3">
+              <LogoutButton />
+            </div>
+          </>
+        ) : (
+          <>
+            <div
+              className="flex size-9 items-center justify-center rounded-full bg-zinc-800 text-xs font-semibold text-zinc-200"
+              title={displayName}
+            >
+              {initial}
+            </div>
+            <LogoutButton compact />
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}
